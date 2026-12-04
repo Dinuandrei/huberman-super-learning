@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { STEPS, formatTime, type PhaseKind } from '@/lib/protocol';
 import { useProtocol } from '@/lib/use-protocol';
 
@@ -34,15 +34,34 @@ export default function ProtocolApp() {
     running,
     soundOn,
     done,
-    nextStep,
+    lastCompleted,
+    isLastOpen,
     selectStep,
     selectPreset,
     startPause,
     reset,
     markDone,
     unmarkDone,
+    undoLast,
     toggleSound,
   } = useProtocol();
+
+  const startRef = useRef<HTMLButtonElement>(null);
+  const completeRef = useRef<HTMLButtonElement>(null);
+
+  /* After a manual completion, put the keyboard on the next action. */
+  useEffect(() => {
+    if (!lastCompleted) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.dataset.action === 'complete') {
+      startRef.current?.focus({ preventScroll: true });
+    }
+  }, [lastCompleted]);
+
+  const undo = () => {
+    undoLast();
+    requestAnimationFrame(() => completeRef.current?.focus({ preventScroll: true }));
+  };
 
   const isDone = done.includes(step.id);
   const kind: PhaseKind | 'idle' = finished || elapsed === 0 ? 'idle' : (phase?.kind ?? 'idle');
@@ -188,29 +207,71 @@ export default function ProtocolApp() {
 
           <div className="flex flex-wrap gap-2 sm:gap-2.5">
             <button
+              ref={startRef}
               type="button"
               onClick={startPause}
+              data-action="start"
               style={{ backgroundColor: 'var(--accent)', borderColor: 'var(--accent)' }}
               className="min-h-11 flex-1 rounded-[10px] border px-3 text-sm font-semibold whitespace-nowrap text-[#08110d] transition-[filter] duration-150 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:min-w-[132px] sm:flex-none sm:px-4.5"
             >
               {running ? 'Pause' : 'Start'}
             </button>
+            {(running || elapsed > 0) && (
+              <button
+                type="button"
+                onClick={reset}
+                className="min-h-11 rounded-[10px] border border-line bg-panel2 px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-150 hover:border-[#343a42] hover:bg-[#1b1f24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-4.5"
+              >
+                Reset
+              </button>
+            )}
             <button
-              type="button"
-              onClick={reset}
-              className="min-h-11 rounded-[10px] border border-line bg-panel2 px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-150 hover:border-[#343a42] hover:bg-[#1b1f24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-4.5"
-            >
-              Reset
-            </button>
-            <button
+              ref={completeRef}
               type="button"
               onClick={isDone ? unmarkDone : markDone}
-              aria-label={isDone ? `Undo ${step.title} done` : undefined}
+              data-action="complete"
+              aria-label={
+                isDone
+                  ? `Undo ${step.title} done`
+                  : isLastOpen
+                    ? `Finish ${step.title}`
+                    : `Mark ${step.title} done and continue`
+              }
               className="min-h-11 rounded-[10px] border border-transparent px-2 text-sm font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-3"
             >
-              {isDone ? 'Undo' : 'Mark done'}
+              {isDone ? 'Undo' : isLastOpen ? 'Finish' : 'Mark done'}
             </button>
           </div>
+
+          {lastCompleted ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] border border-line bg-panel2 px-3 py-1.5 text-[13px] text-muted"
+            >
+              <span className="accent-text" aria-hidden="true">
+                ✓
+              </span>
+              <p className="min-w-0 flex-1">
+                <span className="text-ink">{lastCompleted.title}</span> done
+                {allDone ? ' — all four steps complete today' : ''}
+              </p>
+              <button
+                type="button"
+                onClick={undo}
+                aria-label={`Undo ${lastCompleted.title} done`}
+                className="min-h-10 rounded-[8px] px-2 text-[13px] font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                Undo
+              </button>
+            </div>
+          ) : allDone ? (
+            <p
+              role="status"
+              className="rounded-[10px] border border-line bg-panel2 px-3 py-2 text-[13px] text-muted"
+            >
+              All four steps done today.
+            </p>
+          ) : null}
 
           <details className="mt-auto border-t border-line pt-4 text-sm text-muted">
             <summary className="cursor-pointer font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
@@ -222,16 +283,6 @@ export default function ProtocolApp() {
               ))}
             </ol>
           </details>
-
-          {isDone && nextStep ? (
-            <button
-              type="button"
-              onClick={() => selectStep(STEPS.indexOf(nextStep))}
-              className="accent-soft min-h-11 w-full rounded-[10px] border px-4 text-sm font-semibold text-ink transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-            >
-              Next: {nextStep.title} →
-            </button>
-          ) : null}
         </section>
       </main>
 

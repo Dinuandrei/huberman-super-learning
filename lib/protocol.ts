@@ -194,3 +194,13 @@ export const unmarkStep = (state: ProtocolState, id: StepId, today = dayKey()): 
     ? { date: today, done: base.done.filter((entry) => entry !== id) }
     : base;
 };
+
+/** Next unfinished step after `from`, wrapping once; null when the day is complete. */
+export const nextOpenIndex = (done: readonly StepId[], from: number): number | null => {
+  const start = ((from % STEPS.length) + STEPS.length) % STEPS.length;
+  for (let offset = 1; offset <= STEPS.length; offset += 1) {
+    const index = (start + offset) % STEPS.length;
+    if (!done.includes(STEPS[index].id)) return index;
+  }
+  return null;
+};

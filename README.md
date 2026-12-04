@@ -19,7 +19,11 @@ The interface follows a small set of UX laws instead of adding features:
 - **Fitts / Doherty** — targets are at least 44 px and feedback is immediate.
 - **Chunking / Common Region** — steps, timer, controls, and notes are grouped.
 - **Goal-Gradient / Zeigarnik** — progress is always visible; unfinished steps stay salient.
-- **Peak-End** — finishing is explicit, with a chime and a next step.
+- **One tap per step** — the timer or **Mark done** completes a step and moves to
+  the next unfinished one; there is no Next button.
+- **Reversibility** — a status line names what was completed, and **Undo** takes it
+  back in one tap.
+- **Peak-End** — finishing is a chime, a brief "Complete", then the next step is ready.
 - **Prägnanz / Occam** — one orb, one timer, no decoration that does not carry meaning.
 - **Postel** — a broken or stale local payload becomes a clean day, never an error.
 - **Paradox of the Active User** — sensible defaults are preselected; no setup screen.

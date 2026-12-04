@@ -7,11 +7,13 @@ import {
   completeStep,
   dayKey,
   emptyState,
+  nextOpenIndex,
   phaseAt,
   readState,
   totalSeconds,
   unmarkStep,
   type ProtocolState,
+  type StepId,
 } from './protocol';
 
 const STATE_KEY = 'super-protocol.v1';
@@ -42,6 +44,7 @@ export function useProtocol() {
   const [elapsed, setElapsed] = useState(0);
   const [running, setRunning] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
+  const [lastCompleted, setLastCompleted] = useState<{ id: StepId; title: string } | null>(null);
 
   const step = STEPS[stepIndex];
   const phases = useMemo(() => buildPhases(step, presetIndex), [step, presetIndex]);
@@ -54,6 +57,17 @@ export function useProtocol() {
   const audioRef = useRef<AudioContext | null>(null);
   const completionRef = useRef('');
   const lastPhaseRef = useRef(-1);
+  const lastMarkRef = useRef(0);
+  const pendingAdvanceRef = useRef<number | null>(null);
+
+  const clearPendingAdvance = useCallback(() => {
+    if (pendingAdvanceRef.current !== null) {
+      window.clearTimeout(pendingAdvanceRef.current);
+      pendingAdvanceRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearPendingAdvance(), [clearPendingAdvance]);
 
   /* Load once on mount (SSR renders the neutral default, so no mismatch). */
   useEffect(() => {
@@ -126,7 +140,23 @@ export function useProtocol() {
     window.setTimeout(() => tone(880, 0.16), 140);
   }, [tone]);
 
-  /* Completion: idempotent per run, chime once. */
+  /** Move to the next unfinished step; stay put when the day is complete. */
+  const advanceFrom = useCallback(
+    (id: StepId) => {
+      const doneIds = state.done.includes(id) ? state.done : [...state.done, id];
+      const next = nextOpenIndex(doneIds, stepIndex);
+      if (next === null) return;
+      setRunning(false);
+      setStepIndex(next);
+      setPresetIndex(0);
+      setElapsed(0);
+      completionRef.current = '';
+      lastPhaseRef.current = -1;
+    },
+    [state.done, stepIndex]
+  );
+
+  /* Completion: mark once, chime once, then let the peak land before advancing. */
   useEffect(() => {
     if (!running || elapsed < total) return;
     const key = step.id + ':' + presetIndex + ':' + total;
@@ -134,8 +164,24 @@ export function useProtocol() {
     if (completionRef.current === key) return;
     completionRef.current = key;
     setState((previous) => completeStep(previous, step.id));
+    setLastCompleted({ id: step.id, title: step.title });
     finishChime();
-  }, [running, elapsed, total, step.id, presetIndex, finishChime]);
+    clearPendingAdvance();
+    pendingAdvanceRef.current = window.setTimeout(() => {
+      pendingAdvanceRef.current = null;
+      advanceFrom(step.id);
+    }, 1200);
+  }, [
+    running,
+    elapsed,
+    total,
+    step.id,
+    step.title,
+    presetIndex,
+    finishChime,
+    clearPendingAdvance,
+    advanceFrom,
+  ]);
 
   /* Phase cue on transitions inside a multi-phase step (the breathwork). */
   const phaseIndex = phase?.index ?? -1;
@@ -150,6 +196,9 @@ export function useProtocol() {
   const selectStep = useCallback(
     (index: number) => {
       if (index === stepIndex) return;
+      clearPendingAdvance();
+      lastMarkRef.current = 0;
+      setLastCompleted(null);
       setRunning(false);
       setStepIndex(index);
       setPresetIndex(0);
@@ -157,18 +206,20 @@ export function useProtocol() {
       completionRef.current = '';
       lastPhaseRef.current = -1;
     },
-    [stepIndex]
+    [stepIndex, clearPendingAdvance]
   );
 
   const selectPreset = useCallback(
     (index: number) => {
       if (running || index === presetIndex) return;
+      clearPendingAdvance();
+      lastMarkRef.current = 0;
       setPresetIndex(index);
       setElapsed(0);
       completionRef.current = '';
       lastPhaseRef.current = -1;
     },
-    [running, presetIndex]
+    [running, presetIndex, clearPendingAdvance]
   );
 
   const startPause = useCallback(() => {
@@ -176,32 +227,65 @@ export function useProtocol() {
       setRunning(false);
       return;
     }
+    clearPendingAdvance();
+    lastMarkRef.current = 0;
+    setLastCompleted(null);
     const today = dayKey();
     setState((previous) => (previous.date === today ? previous : emptyState(today)));
     setElapsed((previous) => (previous >= total ? 0 : previous));
     completionRef.current = '';
     lastPhaseRef.current = -1;
     setRunning(true);
-  }, [running, total]);
+  }, [running, total, clearPendingAdvance]);
 
   const reset = useCallback(() => {
+    clearPendingAdvance();
+    lastMarkRef.current = 0;
     setRunning(false);
     setElapsed(0);
     completionRef.current = '';
     lastPhaseRef.current = -1;
-  }, []);
+  }, [clearPendingAdvance]);
 
   const markDone = useCallback(() => {
+    /* Two fast taps must not complete two steps. */
+    const now = performance.now();
+    if (now - lastMarkRef.current < 400) return;
+    lastMarkRef.current = now;
+    clearPendingAdvance();
     setRunning(false);
     setElapsed(total);
     completionRef.current = step.id + ':' + presetIndex + ':' + total;
     setState((previous) => completeStep(previous, step.id));
+    setLastCompleted({ id: step.id, title: step.title });
     finishChime();
-  }, [step.id, presetIndex, total, finishChime]);
+    advanceFrom(step.id);
+  }, [step.id, step.title, presetIndex, total, finishChime, clearPendingAdvance, advanceFrom]);
 
   const unmarkDone = useCallback(() => {
+    clearPendingAdvance();
+    lastMarkRef.current = 0;
     setState((previous) => unmarkStep(previous, step.id));
-  }, [step.id]);
+    setLastCompleted((previous) => (previous && previous.id === step.id ? null : previous));
+  }, [step.id, clearPendingAdvance]);
+
+  /** One tap takes back the completion and returns to that step. */
+  const undoLast = useCallback(() => {
+    if (!lastCompleted) return;
+    clearPendingAdvance();
+    lastMarkRef.current = 0;
+    const index = STEPS.findIndex((entry) => entry.id === lastCompleted.id);
+    setState((previous) => unmarkStep(previous, lastCompleted.id));
+    if (index !== -1) {
+      setStepIndex(index);
+      setPresetIndex(0);
+      setElapsed(0);
+      setRunning(false);
+      completionRef.current = '';
+      lastPhaseRef.current = -1;
+    }
+    setLastCompleted(null);
+  }, [lastCompleted, clearPendingAdvance]);
 
   const toggleSound = useCallback(() => setSoundOn((previous) => !previous), []);
 
@@ -241,10 +325,9 @@ export function useProtocol() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
-  /* Prefer the next step in protocol order, then wrap to the first open one. */
-  const nextStep =
-    STEPS.slice(stepIndex + 1).find((entry) => !state.done.includes(entry.id)) ??
-    STEPS.find((entry) => !state.done.includes(entry.id));
+  const isLastOpen =
+    !state.done.includes(step.id) &&
+    nextOpenIndex([...state.done, step.id], stepIndex) === null;
 
   return {
     step,
@@ -257,13 +340,15 @@ export function useProtocol() {
     running,
     soundOn,
     done: state.done,
-    nextStep,
+    lastCompleted,
+    isLastOpen,
     selectStep,
     selectPreset,
     startPause,
     reset,
     markDone,
     unmarkDone,
+    undoLast,
     toggleSound,
   };
 }

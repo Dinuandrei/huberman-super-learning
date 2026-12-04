@@ -7,6 +7,7 @@ import {
   dayKey,
   emptyState,
   formatTime,
+  nextOpenIndex,
   phaseAt,
   readState,
   totalSeconds,
@@ -90,4 +91,17 @@ test('unmarkStep removes one id, is idempotent and rolls over', () => {
 
 test('dayKey is local YYYY-MM-DD', () => {
   assert.equal(dayKey(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('nextOpenIndex moves forward and skips finished steps', () => {
+  assert.equal(nextOpenIndex([], 0), 1);
+  assert.equal(nextOpenIndex(['focus'], 0), 2);
+  assert.equal(nextOpenIndex(['alert', 'focus'], 0), 2);
+});
+
+test('nextOpenIndex wraps, clamps and reports a finished day', () => {
+  assert.equal(nextOpenIndex(['nsdr'], 3), 0);
+  assert.equal(nextOpenIndex([], 4), 1);
+  assert.equal(nextOpenIndex([], -1), 0);
+  assert.equal(nextOpenIndex(['alert', 'focus', 'bout', 'nsdr'], 0), null);
 });
