@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Pre-push gate: the push only leaves if GitHub is reachable, the branch is not
+# behind, and the local checks and production build pass.
+set -euo pipefail
+
+remote="${1:-origin}"
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+fail() {
+  printf '\n[pre-push] BLOCKED: %s\n' "$1" >&2
+  exit 1
+}
+
+# Only gate pushes that target GitHub.
+url="$(git remote get-url "$remote" 2>/dev/null || true)"
+case "$url" in
+  *github.com[:/]*) ;;
+  *) exit 0 ;;
+esac
+
+command -v gh >/dev/null 2>&1 || fail "gh CLI is not installed"
+gh auth status >/dev/null 2>&1 || fail "gh is not authenticated (run: gh auth login)"
+git ls-remote --exit-code "$remote" HEAD >/dev/null 2>&1 || fail "cannot reach $remote"
+name="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" ||
+  fail "cannot read the GitHub repository"
+
+if [ -n "$(git status --porcelain)" ]; then
+  printf '[pre-push] note: uncommitted changes are not part of this push\n' >&2
+fi
+
+printf '[pre-push] typecheck + tests...\n'
+if ! npm run check >/tmp/pre-push-check.log 2>&1; then
+  tail -30 /tmp/pre-push-check.log >&2
+  fail "npm run check failed"
+fi
+
+printf '[pre-push] production build...\n'
+if ! npm run build >/tmp/pre-push-build.log 2>&1; then
+  tail -30 /tmp/pre-push-build.log >&2
+  fail "npm run build failed"
+fi
+
+branch="$(git symbolic-ref --short -q HEAD || true)"
+if [ -n "$branch" ] && git rev-parse --verify -q "refs/remotes/$remote/$branch" >/dev/null; then
+  git fetch --quiet "$remote" "+refs/heads/$branch:refs/remotes/$remote/$branch" ||
+    fail "git fetch failed"
+  if ! git merge-base --is-ancestor "refs/remotes/$remote/$branch" HEAD; then
+    fail "$remote/$branch has commits you do not have; pull --rebase first"
+  fi
+fi
+
+printf '[pre-push] OK: %s %s on %s — checks pass, not behind\n' \
+  "$name" "$(git rev-parse --short HEAD)" "${branch:-detached}"

@@ -51,6 +51,21 @@ npm run check      # typecheck + tests
 npm run build
 ```
 
+## Checks
+
+`npm run check` covers typecheck and tests; `npm run build` proves the
+production build. Two gates enforce them:
+
+- **GitHub Actions** — `.github/workflows/ci.yml` runs both on every push to
+  `main` and every pull request.
+- **pre-push hook** — `.githooks/pre-push` blocks a push when checks or the build
+  fail, when the branch is behind `origin`, or when GitHub cannot be reached.
+  Enable it once per clone:
+
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+
 ## Deploy
 
 Pushed to `main`; Vercel builds and deploys automatically. No environment
