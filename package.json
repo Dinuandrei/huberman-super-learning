@@ -1,0 +1,27 @@
+{
+  "name": "huberman-super-learning",
+  "version": "3.0.0",
+  "description": "Four-tool interactive implementation of the Huberman Lab Neuroplasticity Super-Protocol: alert, focus, 90-minute ceiling, NSDR",
+  "main": "dist/server.js",
+  "scripts": {
+    "start": "node dist/server.js",
+    "dev": "ts-node --transpile-only src/server.ts",
+    "build": "tsc && node scripts/export-protocol.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && node --check public/app.js && node --check public/js/core.js && node --check public/js/audio.js && node --check public/js/visuals.js && node --check public/js/widgets.js",
+    "export:protocol": "node scripts/export-protocol.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.17",
+    "@types/node": "^20.5.0",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.5.4"
+  }
+}
