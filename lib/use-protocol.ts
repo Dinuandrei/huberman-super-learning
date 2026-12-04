@@ -74,6 +74,16 @@ export function useProtocol() {
     if (hydrated) store.set(SOUND_KEY, soundOn ? '1' : '0');
   }, [soundOn, hydrated]);
 
+  /* Another tab is the same user: mirror its writes instead of going stale. */
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STATE_KEY) setState(readState(event.newValue, dayKey()));
+      else if (event.key === SOUND_KEY) setSoundOn(event.newValue === '1');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   /* Clock: one interval, wall-clock based so background tabs stay accurate. */
   useEffect(() => {
     if (!running) return;
@@ -202,13 +212,17 @@ export function useProtocol() {
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName ?? '';
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || target?.isContentEditable) return;
+      const digit = event.code.match(/^(?:Digit|Numpad)([1-4])$/);
       if (event.code === 'Space') {
         /* Space belongs to the focused control: button click, link, details summary. */
         if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return;
         event.preventDefault();
         startPause();
-      } else if (event.key.toLowerCase() === 'r') {
+      } else if (event.code === 'KeyR' || event.key.toLowerCase() === 'r') {
+        /* Physical key, so the shortcut survives AZERTY, Cyrillic, and other layouts. */
         reset();
+      } else if (digit) {
+        selectStep(Number(digit[1]) - 1);
       } else if (/^[1-4]$/.test(event.key)) {
         selectStep(Number(event.key) - 1);
       }

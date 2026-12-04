@@ -110,6 +110,7 @@ export default function ProtocolApp() {
                 <span className={complete ? 'whitespace-nowrap text-[#7d838b] line-through decoration-[#3a4048]' : 'whitespace-nowrap'}>
                   {entry.title}
                 </span>
+                {complete ? <span className="sr-only"> done</span> : null}
                 <span className="accent-text text-right text-[13px]" aria-hidden="true">
                   {complete ? '✓' : ''}
                 </span>
