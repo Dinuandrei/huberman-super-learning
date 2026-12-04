@@ -29,7 +29,7 @@ export interface Step {
 
 export interface ProtocolState {
   date: string;
-  done: string[];
+  done: StepId[];
 }
 
 const breath = (breaths: number): Phase[] => {
@@ -123,6 +123,11 @@ export const STEPS: Step[] = [
   },
 ];
 
+const STEP_IDS = new Set<string>(STEPS.map((step) => step.id));
+
+const isStepId = (value: unknown): value is StepId =>
+  typeof value === 'string' && STEP_IDS.has(value);
+
 export const buildPhases = (step: Step, presetIndex: number): Phase[] => {
   const index = Math.max(0, Math.min(presetIndex, step.presets.length - 1));
   return step.phases(step.presets[index].value);
@@ -170,13 +175,22 @@ export const readState = (raw: string | null, today = dayKey()): ProtocolState =
   try {
     const value = JSON.parse(raw ?? '');
     if (!value || value.date !== today || !Array.isArray(value.done)) return emptyState(today);
-    return { date: today, done: value.done.filter((id: unknown) => typeof id === 'string') };
+    const ids: unknown[] = value.done;
+    const done: StepId[] = Array.from(new Set(ids.filter(isStepId)));
+    return { date: today, done };
   } catch {
     return emptyState(today);
   }
 };
 
-export const completeStep = (state: ProtocolState, id: string, today = dayKey()): ProtocolState => {
+export const completeStep = (state: ProtocolState, id: StepId, today = dayKey()): ProtocolState => {
   const base = state.date === today ? state : emptyState(today);
   return base.done.includes(id) ? base : { date: today, done: [...base.done, id] };
+};
+
+export const unmarkStep = (state: ProtocolState, id: StepId, today = dayKey()): ProtocolState => {
+  const base = state.date === today ? state : emptyState(today);
+  return base.done.includes(id)
+    ? { date: today, done: base.done.filter((entry) => entry !== id) }
+    : base;
 };

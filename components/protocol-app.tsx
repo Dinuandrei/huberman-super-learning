@@ -40,13 +40,20 @@ export default function ProtocolApp() {
     startPause,
     reset,
     markDone,
+    unmarkDone,
     toggleSound,
   } = useProtocol();
 
   const isDone = done.includes(step.id);
   const kind: PhaseKind | 'idle' = finished || elapsed === 0 ? 'idle' : (phase?.kind ?? 'idle');
   const percent = total > 0 ? Math.min(100, (elapsed / total) * 100) : 0;
-  const phaseLabel = finished ? 'Complete' : elapsed > 0 && phase ? phase.label : 'Ready';
+  const phaseLabel = finished
+    ? 'Complete'
+    : running && phase
+      ? phase.label
+      : elapsed > 0
+        ? 'Paused'
+        : 'Ready';
   const allDone = done.length === STEPS.length;
 
   return (
@@ -180,7 +187,6 @@ export default function ProtocolApp() {
             <button
               type="button"
               onClick={startPause}
-              aria-pressed={running}
               style={{ backgroundColor: 'var(--accent)', borderColor: 'var(--accent)' }}
               className="min-h-11 min-w-[132px] rounded-[10px] border px-4.5 text-sm font-semibold text-[#08110d] transition-[filter] duration-150 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
@@ -195,11 +201,11 @@ export default function ProtocolApp() {
             </button>
             <button
               type="button"
-              onClick={markDone}
-              disabled={isDone}
-              className="min-h-11 rounded-[10px] border border-transparent px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={isDone ? unmarkDone : markDone}
+              aria-label={isDone ? `Undo ${step.title} done` : undefined}
+              className="min-h-11 rounded-[10px] border border-transparent px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
-              {isDone ? 'Done ✓' : 'Mark done'}
+              {isDone ? 'Undo' : 'Mark done'}
             </button>
           </div>
 

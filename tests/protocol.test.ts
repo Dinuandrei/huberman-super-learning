@@ -10,6 +10,7 @@ import {
   phaseAt,
   readState,
   totalSeconds,
+  unmarkStep,
 } from '../lib/protocol.ts';
 
 test('four steps, unique ids', () => {
@@ -56,6 +57,17 @@ test('readState tolerates garbage and resets on a new day', () => {
   );
 });
 
+test('readState keeps only known, unique step ids', () => {
+  const today = '2026-01-01';
+  assert.deepEqual(
+    readState(
+      JSON.stringify({ date: today, done: ['alert', 'alert', 'bogus', 'focus', 'focus', 42] }),
+      today
+    ),
+    { date: today, done: ['alert', 'focus'] }
+  );
+});
+
 test('completeStep is idempotent and rolls over', () => {
   const today = '2026-01-01';
   const once = completeStep(emptyState(today), 'alert', today);
@@ -66,6 +78,14 @@ test('completeStep is idempotent and rolls over', () => {
     date: '2026-01-02',
     done: ['focus'],
   });
+});
+
+test('unmarkStep removes one id, is idempotent and rolls over', () => {
+  const today = '2026-01-01';
+  const both = completeStep(completeStep(emptyState(today), 'alert', today), 'focus', today);
+  assert.deepEqual(unmarkStep(both, 'alert', today), { date: today, done: ['focus'] });
+  assert.deepEqual(unmarkStep(emptyState(today), 'alert', today), emptyState(today));
+  assert.deepEqual(unmarkStep(both, 'focus', '2026-01-02'), { date: '2026-01-02', done: [] });
 });
 
 test('dayKey is local YYYY-MM-DD', () => {

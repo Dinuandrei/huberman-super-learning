@@ -10,6 +10,7 @@ import {
   phaseAt,
   readState,
   totalSeconds,
+  unmarkStep,
   type ProtocolState,
 } from './protocol';
 
@@ -188,15 +189,22 @@ export function useProtocol() {
     finishChime();
   }, [step.id, presetIndex, total, finishChime]);
 
+  const unmarkDone = useCallback(() => {
+    setState((previous) => unmarkStep(previous, step.id));
+  }, [step.id]);
+
   const toggleSound = useCallback(() => setSoundOn((previous) => !previous), []);
 
   /* Keyboard: the app is usable before anyone reads a manual. */
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const tag = (event.target as HTMLElement | null)?.tagName ?? '';
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || target?.isContentEditable) return;
       if (event.code === 'Space') {
+        /* Space belongs to the focused control: button click, link, details summary. */
+        if (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') return;
         event.preventDefault();
         startPause();
       } else if (event.key.toLowerCase() === 'r') {
@@ -241,6 +249,7 @@ export function useProtocol() {
     startPause,
     reset,
     markDone,
+    unmarkDone,
     toggleSound,
   };
 }
