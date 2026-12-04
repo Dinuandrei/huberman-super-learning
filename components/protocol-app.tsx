@@ -15,7 +15,7 @@ const ORB_SCALE: Record<PhaseKind | 'idle', number> = {
 
 const stepClass = (active: boolean): string =>
   [
-    'grid min-h-12 w-full min-w-[176px] grid-cols-[26px_minmax(0,1fr)_18px] items-center gap-2.5 rounded-[10px] border px-3 py-2.5 text-left text-sm transition-colors duration-150',
+    'grid min-h-12 w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-2 rounded-[10px] border px-2.5 py-2 text-left text-[13px] transition-colors duration-150 md:min-w-[176px] md:grid-cols-[26px_minmax(0,1fr)_18px] md:gap-2.5 md:px-3 md:py-2.5 md:text-sm',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
     active
       ? 'border-line bg-panel text-ink'
@@ -58,7 +58,7 @@ export default function ProtocolApp() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-[1080px] flex-col gap-4 px-4 pt-8 pb-6 sm:flex-row sm:items-end sm:justify-between sm:px-10 sm:pt-10">
+      <header className="mx-auto flex w-full max-w-[1080px] flex-col gap-3 px-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-10 sm:pt-10 sm:pb-6">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Super-Protocol</h1>
           <p className="mt-1 text-sm text-muted">Alert → Focus → 90 minutes → NSDR</p>
@@ -76,17 +76,17 @@ export default function ProtocolApp() {
             type="button"
             onClick={toggleSound}
             aria-pressed={soundOn}
-            className="inline-flex min-h-8 items-center rounded-full border border-line bg-panel px-3 text-xs text-muted transition-colors duration-150 hover:border-[#343a42] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:text-accent"
+            className="inline-flex min-h-10 items-center rounded-full border border-line bg-panel px-3 text-xs text-muted transition-colors duration-150 hover:border-[#343a42] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:text-accent"
           >
             Sound {soundOn ? 'on' : 'off'}
           </button>
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1080px] flex-1 grid-cols-1 items-start gap-5 px-4 pb-8 sm:px-10 md:grid-cols-[248px_minmax(0,1fr)]">
+      <main className="mx-auto grid w-full max-w-[1080px] flex-1 content-start grid-cols-1 items-start gap-4 px-4 pb-6 sm:gap-5 sm:px-10 sm:pb-8 md:grid-cols-[248px_minmax(0,1fr)]">
         <nav
           aria-label="Protocol steps"
-          className="flex gap-1.5 overflow-x-auto pb-1.5 [scrollbar-width:none] md:flex-col md:overflow-visible md:pb-0"
+          className="grid grid-cols-2 gap-1.5 md:flex md:flex-col md:overflow-visible md:pb-0"
         >
           {STEPS.map((entry, index) => {
             const active = index === stepIndex;
@@ -111,7 +111,7 @@ export default function ProtocolApp() {
                   {entry.title}
                 </span>
                 {complete ? <span className="sr-only"> done</span> : null}
-                <span className="accent-text text-right text-[13px]" aria-hidden="true">
+                <span className="accent-text hidden text-right text-[13px] md:block" aria-hidden="true">
                   {complete ? '✓' : ''}
                 </span>
               </button>
@@ -122,17 +122,17 @@ export default function ProtocolApp() {
         <section
           aria-labelledby="step-title"
           style={{ '--accent': step.accent } as CSSProperties}
-          className="flex min-h-0 flex-col gap-[18px] rounded-2xl border border-line bg-panel p-5 sm:p-8 md:min-h-[540px]"
+          className="flex min-h-0 flex-col gap-3 rounded-2xl border border-line bg-panel p-4 sm:gap-[18px] sm:p-8 md:min-h-[540px]"
         >
           <p className="accent-text text-[11px] font-semibold tracking-[0.12em] uppercase">{step.tag}</p>
           <h2 id="step-title" className="-mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
             {step.title}
           </h2>
-          <p className="-mt-1.5 max-w-[56ch] text-sm text-muted">{step.blurb}</p>
+          <p className="-mt-1.5 max-w-[56ch] text-[13px] text-muted sm:text-sm">{step.blurb}</p>
 
-          <div className="flex flex-col items-center gap-2.5 py-2.5">
+          <div className="flex items-center justify-center gap-4 py-1 sm:flex-col sm:gap-2.5 sm:py-2.5">
             <div
-              className="accent-orb h-28 w-28 rounded-full border transition-transform ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+              className="accent-orb h-20 w-20 shrink-0 rounded-full border transition-transform ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none sm:h-28 sm:w-28"
               style={{
                 transform: `scale(${ORB_SCALE[kind]})`,
                 transitionDuration: kind === 'in' || kind === 'out' ? '2s' : '600ms',
@@ -140,12 +140,14 @@ export default function ProtocolApp() {
               }}
               aria-hidden="true"
             />
-            <p className="min-h-[22px] text-[13px] text-muted" aria-live="polite">
-              {phaseLabel}
-            </p>
-            <p className="font-mono text-[clamp(52px,9vw,74px)] leading-none font-semibold tracking-tighter tabular-nums">
-              {formatTime(total - elapsed)}
-            </p>
+            <div className="flex flex-col items-start gap-0.5 sm:items-center sm:gap-2.5">
+              <p className="min-h-[20px] text-[13px] text-muted sm:min-h-[22px]" aria-live="polite">
+                {phaseLabel}
+              </p>
+              <p className="font-mono text-[clamp(44px,12vw,56px)] leading-none font-semibold tracking-tighter tabular-nums sm:text-[clamp(52px,9vw,74px)]">
+                {formatTime(total - elapsed)}
+              </p>
+            </div>
           </div>
 
           <div
@@ -171,7 +173,7 @@ export default function ProtocolApp() {
                 aria-pressed={index === presetIndex}
                 disabled={running}
                 className={[
-                  'min-h-[38px] rounded-full border px-3.5 text-[13px] transition-colors duration-150',
+                  'min-h-11 rounded-full border px-3.5 text-[13px] transition-colors duration-150',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
                   'disabled:cursor-not-allowed disabled:opacity-40',
                   index === presetIndex
@@ -184,19 +186,19 @@ export default function ProtocolApp() {
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={startPause}
               style={{ backgroundColor: 'var(--accent)', borderColor: 'var(--accent)' }}
-              className="min-h-11 min-w-[132px] rounded-[10px] border px-4.5 text-sm font-semibold text-[#08110d] transition-[filter] duration-150 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="min-h-11 flex-1 rounded-[10px] border px-3 text-sm font-semibold whitespace-nowrap text-[#08110d] transition-[filter] duration-150 hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:min-w-[132px] sm:flex-none sm:px-4.5"
             >
               {running ? 'Pause' : 'Start'}
             </button>
             <button
               type="button"
               onClick={reset}
-              className="min-h-11 rounded-[10px] border border-line bg-panel2 px-4.5 text-sm font-semibold transition-colors duration-150 hover:border-[#343a42] hover:bg-[#1b1f24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="min-h-11 rounded-[10px] border border-line bg-panel2 px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-150 hover:border-[#343a42] hover:bg-[#1b1f24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-4.5"
             >
               Reset
             </button>
@@ -204,7 +206,7 @@ export default function ProtocolApp() {
               type="button"
               onClick={isDone ? unmarkDone : markDone}
               aria-label={isDone ? `Undo ${step.title} done` : undefined}
-              className="min-h-11 rounded-[10px] border border-transparent px-3 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="min-h-11 rounded-[10px] border border-transparent px-2 text-sm font-medium whitespace-nowrap text-muted transition-colors duration-150 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-3"
             >
               {isDone ? 'Undo' : 'Mark done'}
             </button>
@@ -233,7 +235,7 @@ export default function ProtocolApp() {
         </section>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-[1080px] flex-wrap gap-x-4 gap-y-1.5 px-4 pb-8 text-xs text-[#6f757d] sm:px-10">
+      <footer className="mx-auto flex w-full max-w-[1080px] flex-wrap gap-x-4 gap-y-1.5 px-4 pb-6 text-xs text-[#6f757d] sm:px-10 sm:pb-8">
         <span>
           Behavioral tools only — not medical advice. Based on{' '}
           <a
@@ -246,7 +248,7 @@ export default function ProtocolApp() {
           </a>
           .
         </span>
-        <span className="tabular-nums sm:ml-auto">Space start/pause · R reset · 1–4 step</span>
+        <span className="hidden tabular-nums sm:ml-auto sm:inline">Space start/pause · R reset · 1–4 step</span>
       </footer>
     </div>
   );
